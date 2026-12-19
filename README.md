@@ -14,9 +14,25 @@ Trang web một file (`index.html`) để chuyển tiền cho nhà cung cấp v�
    (Google Sheets → Tệp → Tải xuống → Microsoft Excel .xlsx).
 3. Tab **Danh bạ** → **Sao lưu / nhập danh bạ** → dán bản sao lưu danh bạ (JSON) → **Nhập**.
 
+## Đọc Google Sheets khi mở ngoài Claude (Apps Script)
+
+Sheet vẫn giữ riêng tư. Người quản lý triển khai một lần:
+
+1. Vào https://script.google.com → **Dự án mới** → dán toàn bộ `apps-script/Code.gs`.
+2. Trong `CONFIG`, đổi `KEY` thành một chuỗi dài, khó đoán (ví dụ 20 ký tự lẫn chữ và số).
+3. Chọn hàm `kiemTra` → **Chạy** → cấp quyền. Nhật ký phải báo `ncc: OK` và `pct: OK`.
+4. **Triển khai → Triển khai mới → Ứng dụng web**: *Thực thi với tư cách*: **Tôi**; *Ai có quyền truy cập*: **Bất kỳ ai**.
+5. Chép link kết thúc bằng `/exec`. Gửi link + KEY cho người dùng qua kênh riêng (Zalo), **không** đưa lên GitHub.
+
+Người dùng: tab **Danh bạ** → **Kết nối Google Sheets khi mở ngoài Claude** → nhập link và mã.
+Sau đó nút **Lấy từ Google Sheets** chạy như trong Claude.
+
+Muốn chặn ai đó: đổi `KEY` rồi **Quản lý triển khai → Chỉnh sửa → Phiên bản mới**, gửi mã mới cho người còn được dùng.
+Khi sửa `Code.gs`, phải tạo phiên bản mới trong **Quản lý triển khai** thì link `/exec` mới chạy code mới.
+
 ## Lưu ý khi dùng ngoài Claude
 
-- Nút "Lấy từ Google Sheets" chỉ chạy trong Claude. Bên ngoài, dùng "chọn file từ máy".
+- Chưa có Apps Script thì dùng "chọn file từ máy".
 - Danh bạ lưu **trên trình duyệt đang dùng** (localStorage). Đổi máy hoặc xóa dữ liệu trình duyệt sẽ mất,
   nên hãy dùng "Sao chép bản sao lưu" định kỳ.
 - **Không commit file danh bạ (JSON có số tài khoản) vào repo này.** Chuyển cho người dùng qua kênh riêng.

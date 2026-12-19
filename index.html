@@ -165,7 +165,12 @@ textarea{min-height:100px;resize:vertical}
       </div>
       <div class="card" style="margin-top:28px"><h2>Tên trong file → người nhận</h2><p class="hint" style="margin:0 0 8px">Chỉ dòng <b>đã chốt</b> mới dùng để chuyển tiền (QR, nhóm VCB, file lô). Gợi ý từ sao kê phải bấm Duyệt mới được dùng.</p><div class="khbar"><select id="khF" aria-label="Lọc"></select><input id="khQ" placeholder="Tìm tên trong file, người nhận, ghi chú"></div><p class="msg" id="khMsg"></p><div id="khTable"></div></div>
       <div class="card" style="margin-top:28px"><h2>Người nhận</h2><input id="rSearch" placeholder="Tìm người nhận" style="margin-bottom:10px"><div id="rTable"></div></div>
-      <details class="opt" style="margin-top:24px"><summary>Sao lưu / nhập danh bạ</summary>
+      <details class="opt" style="margin-top:24px"><summary>Kết nối Google Sheets khi mở ngoài Claude</summary>
+        <p class="hint" style="margin:0 0 8px">Trong Claude, app đọc sheet qua Google Drive của bạn. Mở ở nơi khác (GitHub, file trên máy) thì cần link Apps Script và mã bí mật.</p>
+        <button id="scSet" class="sm">Nhập / đổi link Apps Script</button> <button id="scDel" class="sm">Xóa kết nối</button>
+        <p class="msg" id="scMsg"></p>
+      </details>
+      <details class="opt" style="margin-top:12px"><summary>Sao lưu / nhập danh bạ</summary>
         <button id="copyBk" class="sm">Sao chép bản sao lưu</button>
         <textarea id="bk" style="margin-top:10px" placeholder="Dán bản sao lưu vào đây"></textarea>
         <button id="importBk" class="sm" style="margin-top:8px">Nhập bản sao lưu</button>
@@ -213,6 +218,8 @@ textarea{min-height:100px;resize:vertical}
 const CONFIG={
   files:{ncc:'1Cywf3o49Yxd8goshZf-_YePB_R3_vZPzmh2hiT7RxI4',pct:'1gY5mHZbzpjSN-ytx_hd501DX1Y8DrMSk'},
   driveServer:'Google Drive',driveTool:'download_file_content',
+  // Khi mở ngoài Claude: đọc sheet qua Apps Script (link + mã lưu trên trình duyệt, không ghi vào code)
+  scriptStore:'ckp_script',
   nccSheet:/tt\s*ncc/i,
   // Đơn vị công: không hiển thị, không tự khớp
   PUB:/btxh|b[aả]o tr[oợ]|cai nghi[eệ]n|tr[aạ]i giam|t[aạ]m giam|\bttg\b|b[eệ]nh vi[eệ]n|t[aâ]m th[aầ]n|ubnd|^mn |^th |m[aầ]m non|ti[eể]u h[oọ]c|tr[uư][oờ]ng (mn|th|thcs|thpt|m[aầ]m|ti[eể]u)|c[oô]ng an|ki[eể]m ng[uư]|h[oọ]c vi[eệ]n/i
@@ -390,15 +397,31 @@ function findB64(x,d=0){
   if(typeof x==='object'){for(const k of['blob','data','content','base64','resource','payload','structuredContent','text','file']){if(k in x){const r=findB64(x[k],d+1);if(r)return r}}for(const v of Object.values(x)){const r=findB64(v,d+1);if(r)return r}}
   return null;
 }
+/* ---- Apps Script (dùng khi mở app ngoài Claude) ---- */
+function scriptCfg(){try{const c=JSON.parse(localStorage.getItem(CONFIG.scriptStore)||'null');return c&&c.url&&c.key?c:null}catch(e){return null}}
+function askScript(){return new Promise(res=>{const c=scriptCfg()||{url:'',key:''};
+  dialog('Kết nối Google Sheets qua Apps Script',`<p class="hint" style="margin:0 0 10px">Dán link Web app và mã bí mật mà người quản lý app gửi cho bạn. Chỉ lưu trên trình duyệt này.</p><label for="scU">Link Web app (https://script.google.com/macros/s/…/exec)</label><input id="scU" value="${esc(c.url)}"><label for="scK" style="margin-top:10px">Mã bí mật</label><input id="scK" value="${esc(c.key)}">`,[
+    ['Lưu','pri',()=>{const u=$('scU').value.trim(),k=$('scK').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)||!k){$('scU').focus();return}try{localStorage.setItem(CONFIG.scriptStore,JSON.stringify({url:u,key:k}))}catch(e){}closeD();res({url:u,key:k})}],
+    ['Hủy','',()=>{closeD();res(null)}]])})}
+async function fromScript(tab){
+  let c=scriptCfg();if(!c)c=await askScript();if(!c)throw new Error('Chưa có link Apps Script. Dùng “chọn file từ máy” tạm nhé.');
+  let j;try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:c.key,file:tab})});j=await r.json()}
+  catch(e){throw new Error('Không gọi được Apps Script. Kiểm tra link và mạng.')}
+  if(!j||!j.ok)throw new Error(j&&j.error||'Apps Script báo lỗi.');
+  return j.b64;
+}
 async function fromDrive(tab){
   const btn=document.querySelector(`[data-load="${tab}"]`);btn.disabled=true;btn.textContent='Đang tải…';
   try{
-    const m=await window.claude?.use('mcp');if(!m)throw new Error('Kết nối Google Drive chưa sẵn sàng. Dùng “chọn file từ máy” tạm nhé.');
-    const id=CONFIG.files[tab];
-    let res;
-    try{res=await m.callTool(CONFIG.driveServer,CONFIG.driveTool,{fileId:id,exportMimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
-    catch(e){res=await m.callTool(CONFIG.driveServer,CONFIG.driveTool,{fileId:id})}
-    const b64=findB64(res);if(!b64)throw new Error('Google Drive trả về không phải file Excel.');
+    let m=null;if(window.claude){try{m=await window.claude.use('mcp')}catch(e){}}
+    let b64;
+    if(m){
+      const id=CONFIG.files[tab];
+      let res;
+      try{res=await m.callTool(CONFIG.driveServer,CONFIG.driveTool,{fileId:id,exportMimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+      catch(e){res=await m.callTool(CONFIG.driveServer,CONFIG.driveTool,{fileId:id})}
+      b64=findB64(res);if(!b64)throw new Error('Google Drive trả về không phải file Excel.');
+    }else b64=await fromScript(tab);
     const bin=atob(b64.replace(/\s/g,'')),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
     const wb=XLSX.read(u,{type:'array'});
     tab==='ncc'?setupNcc(wb,'Google Sheets'):setupPct(wb,'Google Sheets',S.T.pct?.sheet);
@@ -663,6 +686,8 @@ $('rTable').addEventListener('click',e=>{
   if(b.dataset.edit){const r=S.nhan[b.dataset.edit];resetForm();editing=b.dataset.edit;$('formTitle').textContent='Sửa người nhận';$('fHolder').value=r.holder;$('fAcct').value=r.acct;$('fBank').value=r.bin;$('fNote').value=r.label||'';$('formCard').scrollIntoView({behavior:'smooth'})}
   if(b.dataset.del){if(delArm!==b.dataset.del){delArm=b.dataset.del;b.textContent='Bấm lần nữa để xóa';return}delArm=null;const id=b.dataset.del;put('nhan',id,null);for(const[kid,k]of Object.entries(S.kh))if(k.links.some(l=>l.rid===id)){const links=k.links.filter(l=>l.rid!==id);put('kh',kid,links.length?{...k,links}:null)}}
 });
+$('scSet').addEventListener('click',async()=>{const c=await askScript();if(c)msg('scMsg','Đã lưu kết nối. Bấm “Lấy từ Google Sheets” để thử.')});
+$('scDel').addEventListener('click',()=>{try{localStorage.removeItem(CONFIG.scriptStore)}catch(e){}msg('scMsg','Đã xóa kết nối trên trình duyệt này.')});
 $('copyBk').addEventListener('click',async()=>{const t=JSON.stringify({v:2,nhan:S.nhan,kh:S.kh,no:S.no});try{await navigator.clipboard.writeText(t);msg('bkMsg','Đã chép bản sao lưu ('+Object.keys(S.nhan).length+' người nhận).')}catch(e){$('bk').value=t;msg('bkMsg','Bản sao lưu nằm trong ô bên dưới.',1)}});
 $('importBk').addEventListener('click',async()=>{
   try{const d=JSON.parse($('bk').value);if(!d.nhan||!d.kh)throw new Error('sai định dạng');
