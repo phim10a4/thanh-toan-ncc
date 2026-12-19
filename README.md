@@ -5,6 +5,7 @@ Trang web một file (`index.html`) để chuyển tiền cho nhà cung cấp v�
 - Đọc file **TT NCC** và file **DOANH THU** (sheet tháng như `10.26`, cột `tt tm` / `tt bt`).
 - Ghép từng dòng với **danh bạ người nhận** (chủ TK, ngân hàng, số TK).
 - Tạo **mã VietQR** để quét chuyển từng khoản, **chuyển nhóm VCB**, hoặc **xuất file chuyển lô DigiBiz**.
+- Tab **% Khách Hàng**: chuyển % theo cột `tt tm` / `tt bt`.
 - Danh bạ có 2 loại liên kết: **đã chốt** (dùng để chuyển tiền) và **gợi ý từ sao kê** (phải bấm Duyệt mới dùng).
 
 ## Cách dùng
@@ -20,7 +21,7 @@ Sheet vẫn giữ riêng tư. Người quản lý triển khai một lần:
 
 1. Vào https://script.google.com → **Dự án mới** → dán toàn bộ `apps-script/Code.gs`.
 2. Trong `CONFIG`, đổi `KEY` thành một chuỗi dài, khó đoán (ví dụ 20 ký tự lẫn chữ và số).
-3. Chọn hàm `kiemTra` → **Chạy** → cấp quyền. Nhật ký phải báo `ncc: OK` và `pct: OK`.
+3. Chọn hàm `kiemTra` → **Chạy** → cấp quyền. Nhật ký phải báo `ncc: OK`, `pct: OK` và in link sheet danh bạ chung.
 4. **Triển khai → Triển khai mới → Ứng dụng web**: *Thực thi với tư cách*: **Tôi**; *Ai có quyền truy cập*: **Bất kỳ ai**.
 5. Chép link kết thúc bằng `/exec`. Gửi link + KEY cho người dùng qua kênh riêng (Zalo), **không** đưa lên GitHub.
 
@@ -30,9 +31,18 @@ Sau đó nút **Lấy từ Google Sheets** chạy như trong Claude.
 Muốn chặn ai đó: đổi `KEY` rồi **Quản lý triển khai → Chỉnh sửa → Phiên bản mới**, gửi mã mới cho người còn được dùng.
 Khi sửa `Code.gs`, phải tạo phiên bản mới trong **Quản lý triển khai** thì link `/exec` mới chạy code mới.
 
+## Danh bạ dùng chung
+
+Khi đã nhập link Apps Script, app lưu **danh bạ, liên kết tên ↔ người nhận, đánh dấu đã chuyển, nợ**
+vào Google Sheet **"DANH BẠ CK - app thanh toán"** (script tự tạo trong Drive của người triển khai;
+chạy `kiemTra` để xem link). Mọi người dùng chung một bản; app tự lấy bản mới mỗi phút và khi quay lại tab.
+
+- Cột `data` (ẩn) là dữ liệu app dùng — **đừng sửa tay**. Các cột còn lại chỉ để xem.
+- Sao kê ngân hàng vẫn lưu riêng trên từng máy.
+- Lần đầu kết nối mà sheet trống, app hỏi có đẩy danh bạ đang có trên máy lên không.
+
 ## Lưu ý khi dùng ngoài Claude
 
-- Chưa có Apps Script thì dùng "chọn file từ máy".
-- Danh bạ lưu **trên trình duyệt đang dùng** (localStorage). Đổi máy hoặc xóa dữ liệu trình duyệt sẽ mất,
-  nên hãy dùng "Sao chép bản sao lưu" định kỳ.
+- Chưa có Apps Script thì dùng "chọn file từ máy", và danh bạ chỉ lưu trên trình duyệt đang dùng
+  (đổi máy hoặc xóa dữ liệu trình duyệt sẽ mất — dùng "Sao chép bản sao lưu" định kỳ).
 - **Không commit file danh bạ (JSON có số tài khoản) vào repo này.** Chuyển cho người dùng qua kênh riêng.
