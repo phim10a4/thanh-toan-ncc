@@ -27,7 +27,9 @@ const CONFIG = {
   DB_ID: '',
   DB_NAME: 'DANH BẠ CK - app thanh toán',
   // Các loại dữ liệu dùng chung (sao kê vẫn để riêng trên từng máy)
-  DB_KINDS: ['nhan', 'kh', 'paid', 'no']
+  DB_KINDS: ['nhan', 'kh', 'paid', 'no'],
+  // Tên trang tính trong file danh bạ chung (chỉ để xem; sửa dữ liệu trong app)
+  SHEET_NAMES: { nhan: 'Người nhận', kh: 'Gắn tên', paid: 'Đã chuyển', no: 'Nợ NCC' }
 };
 /* ========================================== */
 
@@ -108,9 +110,18 @@ function db_() {
 }
 
 function sheet_(ss, kind) {
-  let sh = ss.getSheetByName(kind);
+  const name = CONFIG.SHEET_NAMES[kind] || kind;
+  let sh = ss.getSheetByName(name);
+  if (!sh && ss.getSheetByName(kind)) {            // file tạo từ bản cũ: đổi tên trang
+    sh = ss.getSheetByName(kind);
+    sh.setName(name);
+  }
+  if (sh && !sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) {
+    sh.protect().setDescription('Dữ liệu của app thanh toán — sửa trong app, không sửa ở đây').setWarningOnly(true);
+  }
   if (!sh) {
-    sh = ss.insertSheet(kind);
+    sh = ss.insertSheet(name);
+    sh.protect().setDescription('Dữ liệu của app thanh toán — sửa trong app, không sửa ở đây').setWarningOnly(true);
     sh.getRange(1, 1, 1, HEAD_[kind].length).setValues([HEAD_[kind]]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.hideColumns(2);

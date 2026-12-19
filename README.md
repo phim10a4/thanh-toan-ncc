@@ -37,7 +37,7 @@ Khi đã nhập link Apps Script, app lưu **danh bạ, liên kết tên ↔ ng�
 vào Google Sheet **"DANH BẠ CK - app thanh toán"** (script tự tạo trong Drive của người triển khai;
 chạy `kiemTra` để xem link). Mọi người dùng chung một bản; app tự lấy bản mới mỗi phút và khi quay lại tab.
 
-- Cột `data` (ẩn) là dữ liệu app dùng — **đừng sửa tay**. Các cột còn lại chỉ để xem.
+- Các trang: **Người nhận**, **Gắn tên**, **Đã chuyển**, **Nợ NCC**. Sheet chỉ để lưu và xem; mọi chỉnh sửa làm trong app (sheet có cảnh báo khi sửa tay).
 - Sao kê ngân hàng vẫn lưu riêng trên từng máy.
 - Lần đầu kết nối mà sheet trống, app hỏi có đẩy danh bạ đang có trên máy lên không.
 
