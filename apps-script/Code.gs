@@ -45,7 +45,7 @@ const BANKS_ = {
 const HEAD_ = {
   nhan: ['id', 'data (app dùng, đừng sửa)', 'Cập nhật', 'Chủ TK', 'Ngân hàng', 'Số TK', 'Ghi chú'],
   kh:   ['id', 'data (app dùng, đừng sửa)', 'Cập nhật', 'Tên trong file', 'Người nhận', 'Trạng thái'],
-  paid: ['id', 'data (app dùng, đừng sửa)', 'Cập nhật', 'Tên trong file', 'Số tiền', 'Đã gửi biên lai'],
+  paid: ['id', 'data (app dùng, đừng sửa)', 'Cập nhật', 'Loại', 'Tháng / ngày', 'Tên trong file', 'Số tiền', 'Người nhận', 'Ngân hàng', 'Số TK', 'Lúc bấm đã chuyển', 'Đã gửi biên lai'],
   no:   ['id', 'data (app dùng, đừng sửa)', 'Cập nhật', 'NCC', 'Tổng nợ lúc nhập']
 };
 
@@ -68,6 +68,7 @@ function handle_(req) {
     if (action === 'file') return getFile_(req.file);
     if (action === 'db_load') return dbLoad_();
     if (action === 'db_put') return dbPut_(req.items || []);
+    if (action === 'ncc_xong') return nccXong_(req.items || []);
     return { ok: false, error: 'Không hiểu yêu cầu "' + action + '".' };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -184,6 +185,7 @@ function writeKind_(ss, kind, map, nhan, times) {
     return [id, JSON.stringify(o), times[id] || now].concat(readable_(kind, o, nhan));
   });
   const w = HEAD_[kind].length;
+  sh.getRange(1, 1, 1, w).setValues([HEAD_[kind]]).setFontWeight('bold');
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, w).clearContent();
   if (rows.length) sh.getRange(2, 1, rows.length, w).setValues(rows);
 }
@@ -199,9 +201,40 @@ function readable_(kind, o, nhan) {
     const st = !links.length ? '' : links.some(function (l) { return l.auto; }) ? 'Gợi ý chờ duyệt' : 'Đã chốt';
     return [o.ten || '', who, st];
   }
-  if (kind === 'paid') return [o.ten || '', o.amt || 0, o.sent ? 'Đã gửi' : 'Chưa'];
+  if (kind === 'paid') {
+    const r = nhan[o.rid] || {};
+    return [o.tab === 'ncc' ? 'NCC' : (o.tab === 'pct' ? '% Khách hàng' : ''), o.mon || '', o.ten || '', o.amt || 0,
+      r.holder || '', BANKS_[r.bin] || r.bin || '', r.acct ? "'" + r.acct : '', o.at ? new Date(o.at) : '', o.sent ? 'Đã gửi' : 'Chưa'];
+  }
   if (kind === 'no') return [o.ten || '', o.total || 0];
   return [];
+}
+
+/* ---------------- Ghi XONG vào file TT NCC ---------------- */
+// items: [{ sheet, row, nameCol, stCol, name, on }] — row/cột tính từ 1. Kiểm tra đúng tên trước khi ghi.
+function nccXong_(items) {
+  const ss = SpreadsheetApp.openById(CONFIG.FILES.ncc);
+  const norm = function (v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+  let done = 0; const miss = [];
+  items.forEach(function (it) {
+    const sh = ss.getSheetByName(it.sheet);
+    if (!sh || !it.stCol || !it.nameCol) { miss.push(it.name); return; }
+    let row = Number(it.row);
+    if (!(row >= 2 && row <= sh.getLastRow() && norm(sh.getRange(row, it.nameCol).getValue()) === norm(it.name))) {
+      // Dòng đã dịch chuyển: tìm theo tên (chỉ ghi khi tìm thấy đúng 1 dòng chưa XONG / đang XONG)
+      const vals = sh.getRange(1, it.nameCol, sh.getLastRow(), 1).getValues();
+      const st = sh.getRange(1, it.stCol, sh.getLastRow(), 1).getValues();
+      const hits = [];
+      vals.forEach(function (v, i) { if (norm(v[0]) === norm(it.name) && (/xong/i.test(st[i][0]) !== !!it.on)) hits.push(i + 1); });
+      if (hits.length !== 1) { miss.push(it.name); return; }
+      row = hits[0];
+    }
+    const cell = sh.getRange(row, it.stCol);
+    if (it.on) cell.setValue('XONG');
+    else if (/^\s*xong\s*$/i.test(String(cell.getValue()))) cell.setValue('');
+    done++;
+  });
+  return { ok: true, done: done, miss: miss };
 }
 
 /* ---------------- Chạy thử ---------------- */

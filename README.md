@@ -8,6 +8,15 @@ Trang web một file (`index.html`) để chuyển tiền cho nhà cung cấp v�
 - Tab **% Khách Hàng**: chuyển % theo cột `tt tm` / `tt bt`.
 - Danh bạ có 2 loại liên kết: **đã chốt** (dùng để chuyển tiền) và **gợi ý từ sao kê** (phải bấm Duyệt mới dùng).
 
+## Gộp khoản và gửi biên lai
+
+- **Gộp người nhận trùng TK** (bật sẵn ở cả 2 tab): nhiều dòng cùng 1 người nhận → 1 mã QR tổng; tab NCC gộp trong cùng ngày.
+  Bấm "Đã chuyển" 1 lần là đánh dấu tất cả dòng con.
+- **Lời cảm ơn**: sửa mẫu ở ô "Lời cảm ơn" của từng tab. Bấm "Đã chuyển" trong màn QR là tự chép câu cảm ơn.
+- **Gửi BL**: chép câu cảm ơn, mở Zalo đúng người (nếu danh bạ có SĐT Zalo) và đánh dấu đã gửi biên lai.
+- **File TT NCC**: khi đã kết nối Apps Script, bấm "Đã chuyển" sẽ tự ghi **XONG** vào cột Trạng thái.
+  File DOANH THU là .xlsx nên không ghi được; mọi khoản đã chuyển xem ở trang **Đã chuyển** của file DANH BẠ CK.
+
 ## Cách dùng
 
 1. Mở trang (GitHub Pages hoặc mở thẳng file `index.html` bằng Chrome/Edge).
