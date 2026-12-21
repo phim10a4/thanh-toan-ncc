@@ -69,6 +69,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 tr.done td{background:var(--soft)}tr.done .amt{color:var(--gd)}
 .amt{font-weight:700}.who small,.sub{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .miss{color:var(--red);font-weight:700}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
 .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin-left:6px;color:var(--mute);font-weight:600}
 .tag.a{color:var(--red);border-color:var(--red)}.tag.ok{color:#fff;background:var(--g);border-color:var(--g)}.tag.bl{color:#10231a;background:var(--y);border-color:var(--y)}
@@ -605,6 +606,7 @@ function rowHTML(p,i,tab){
   return `<tr class="${paid?'done':''}">${ck}<td><b>${esc(p.ten)}</b>${p.kids?`<span class="sub">Gộp ${p.kids.length} dòng: ${p.kids.map(k=>esc(k.ten)+' '+fmt(k.part)).join(' · ')}</span>`:''}${tab==='ncc'?`<span class="sub">${esc(p.date)}${p.note?' · '+esc(p.note):''}</span>`:(p.note?`<span class="sub">${esc(p.note)}</span>`:'')}${st}</td><td class="num amt">${fmt(p.part)}${p.share!==100?`<span class="sub">/ ${fmt(p.amt)}</span>`:''}</td><td>${who}</td>${tab==='ncc'?`<td class="num">${p.kids?'<span class="sub">gộp</span>':o==null?`<button class="sm" data-no="${i}" style="border-color:var(--line);color:var(--mute)">Nhập nợ</button>`:`<b style="color:${o>0?'var(--red)':'var(--gd)'}">${fmt(o)}</b><button class="sm" data-no="${i}" style="margin-left:6px">Sửa</button>`}</td>`:''}<td><div class="acts">${act}</div></td></tr>`;
 }
 const PICK=new Set();// pid KHÔNG chọn vào lô
+const FILT={ncc:'todo',pct:'todo'};// bộ lọc danh sách: todo | done | all
 function renderTab(tab){
   tab==='ncc'?buildNcc():buildPct();
   const T=S.T[tab],list=PAY[tab];
@@ -612,10 +614,14 @@ function renderTab(tab){
   if(tab==='pct')$('pct-pub').textContent=T&&T.hidden?`${T.hidden} dòng của đơn vị công (trường học, bệnh viện, trại giam, BTXH…) không hiển thị ở đây.`:'';
   if(!T)return;
   if(!list.length){$(tab+'-list').innerHTML='<p class="empty">Không có khoản nào cần trả với lựa chọn này.</p>';return}
-  $(tab+'-list').innerHTML=`<table class="stack"><thead><tr>${tab==='ncc'?'<th>Lô</th>':''}<th>Tên trong file</th><th class="num">Số tiền</th><th>Người nhận</th>${tab==='ncc'?'<th class="num">Nợ còn</th>':''}<th></th></tr></thead><tbody>${list.map((p,i)=>rowHTML(p,i,tab)).join('')}</tbody></table>`;
+  const F=FILT[tab],nDone=list.filter(isPaid).length;
+  const seg=`<div class="seg" role="group" aria-label="Lọc danh sách">${[['todo','Chưa chuyển',list.length-nDone],['done','Đã chuyển',nDone],['all','Tất cả',list.length]].map(([k,l,n])=>`<button class="sm${F===k?' pri':''}" data-filt="${k}" aria-pressed="${F===k}">${l} (${n})</button>`).join('')}</div>`;
+  const rows=list.map((p,i)=>[p,i]).filter(([p])=>F==='all'||(F==='done')===isPaid(p));
+  $(tab+'-list').innerHTML=seg+(rows.length?`<table class="stack"><thead><tr>${tab==='ncc'?'<th>Lô</th>':''}<th>Tên trong file</th><th class="num">Số tiền</th><th>Người nhận</th>${tab==='ncc'?'<th class="num">Nợ còn</th>':''}<th></th></tr></thead><tbody>${rows.map(([p,i])=>rowHTML(p,i,tab)).join('')}</tbody></table>`:`<p class="empty">${F==='todo'?'Đã chuyển hết các khoản trong danh sách này.':'Chưa có khoản nào đã chuyển.'}</p>`);
 }
 for(const tab of['ncc','pct'])$(tab+'-list').addEventListener('click',async e=>{
   const b=e.target.closest('button,input[data-pick]');if(!b)return;const L=PAY[tab],d=b.dataset;
+  if(d.filt){FILT[tab]=d.filt;schedule();return}
   if(d.pick){const p=L[+d.pick];b.checked?PICK.delete(p.pid):PICK.add(p.pid);return}
   if(d.qr)openQR(tab,+d.qr);
   if(d.done){const p=L[+d.done];await markPaid(p,!isPaid(p))}
