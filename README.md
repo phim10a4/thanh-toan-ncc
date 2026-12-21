@@ -15,7 +15,7 @@ Trang web một file (`index.html`) để chuyển tiền cho nhà cung cấp v�
 - **Lời cảm ơn**: sửa mẫu ở ô "Lời cảm ơn" của từng tab. Bấm "Đã chuyển" trong màn QR là tự chép câu cảm ơn.
 - **Gửi BL**: chép câu cảm ơn, mở Zalo đúng người (nếu danh bạ có SĐT Zalo) và đánh dấu đã gửi biên lai.
 - **File TT NCC**: khi đã kết nối Apps Script, bấm "Đã chuyển" sẽ tự ghi **XONG** vào cột Trạng thái.
-  File DOANH THU là .xlsx nên không ghi được; mọi khoản đã chuyển xem ở trang **Đã chuyển** của file DANH BẠ CK.
+- **File DOANH THU** (bản Google Sheets): bấm "Đã chuyển" sẽ tô xanh ô `tt tm`/`tt bt` kèm ghi chú (ngày, người nhận, STK). Mọi khoản đã chuyển cũng ghi ở trang **Đã chuyển** của file DANH BẠ CK.
 
 ## Cách dùng
 

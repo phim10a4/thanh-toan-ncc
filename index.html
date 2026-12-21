@@ -224,7 +224,7 @@ textarea{min-height:100px;resize:vertical}
 {
 /* ================= CONFIG ================= */
 const CONFIG={
-  files:{ncc:'1Cywf3o49Yxd8goshZf-_YePB_R3_vZPzmh2hiT7RxI4',pct:'1gY5mHZbzpjSN-ytx_hd501DX1Y8DrMSk'},
+  files:{ncc:'1Cywf3o49Yxd8goshZf-_YePB_R3_vZPzmh2hiT7RxI4',pct:'1u70RxG45uEGxDXUegK1I5LK5cpXFuhXZXdb1IMjXB08'},
   driveServer:'Google Drive',driveTool:'download_file_content',
   // Khi mở ngoài Claude: đọc sheet qua Apps Script (link + mã lưu trên trình duyệt, không ghi vào code)
   scriptStore:'ckp_script',
@@ -497,7 +497,17 @@ const isSent=p=>p.kids?p.kids.every(isSent):!!(p.pid&&S.paid[p.pid]&&S.paid[p.pi
 async function markPaid(p,on,extra){
   const now=Date.now(),L=leaves(p).filter(x=>x.pid);
   await Promise.all(L.map(x=>put('paid',x.pid,on?{done:true,sent:false,amt:x.part,key:x.key,ten:x.ten,at:now,tab:x.tab,rid:x.rid,mon:x.tab==='pct'?(S.T.pct?.sheet||''):x.date,...(extra||{})}:null)));
-  if(p.tab==='ncc')nccXong(L,on);
+  if(p.tab==='ncc')nccXong(L,on);else pctMark(L,on);
+}
+// Tô xanh + ghi chú ô tt tm / tt bt trong file DOANH THU (Google Sheets) qua Apps Script
+async function pctMark(L,on){
+  const T=S.T.pct;if(!scriptCfg()||!T||T.src!=='Google Sheets')return;
+  const d=new Date(),ts=dmy(d)+' '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+  const items=L.flatMap(x=>{const r=S.nhan[x.rid]||{};const note=`Đã CK ${ts} → ${r.holder||''} · ${bankName(r.bin)} ${r.acct||''} · ${fmt(x.part)}đ`;return(x.srcs||[]).map(s=>({...s,on,note}))});
+  if(!items.length)return;
+  try{const j=await callScript({action:'pct_mark',items});if(!j.ok)throw new Error(j.error);
+    msg('pct-pub',(on?`Đã tô xanh ${j.done} ô trong file DOANH THU.`:`Đã bỏ tô xanh ${j.done} ô trong file DOANH THU.`)+(j.miss&&j.miss.length?' Không tìm thấy: '+j.miss.join(', ')+'.':''),!!(j.miss&&j.miss.length))}
+  catch(e){msg('pct-pub','Chưa đánh dấu được trong file DOANH THU: '+e.message,1)}
 }
 async function markSent(p,on){await Promise.all(leaves(p).filter(x=>x.pid&&S.paid[x.pid]).map(x=>put('paid',x.pid,{...S.paid[x.pid],sent:on})))}
 // Ghi XONG vào cột Trạng thái của file TT NCC gốc (qua Apps Script)
@@ -571,7 +581,8 @@ function buildPct(){
   for(const[ci,suf]of cols)for(const r of T.data){
     const t0=String(r[c.name]??'').trim(),amt=Math.round(toNum(r[ci])*k);if(!t0||amt<=0)continue;
     if(CONFIG.PUB.test(t0)){T.hidden++;continue}
-    const ten=t0+suf,key=norm(ten),g=groups.get(key)||{tab:'pct',ten,key,amt:0,note:c.note>=0?String(r[c.note]??'').trim():''};g.amt+=amt;groups.set(key,g);
+    const ten=t0+suf,key=norm(ten),g=groups.get(key)||{tab:'pct',ten,key,amt:0,note:c.note>=0?String(r[c.note]??'').trim():'',srcs:[]};g.amt+=amt;
+    if(!g.srcs.some(x=>x.head===T.head[ci]&&x.name===t0))g.srcs.push({sheet:T.sheet,name:t0,head:T.head[ci]});groups.set(key,g);
   }
   for(const g of groups.values())PAY.pct.push(...expand(g,rid=>'p_'+slug(T.sheet)+'_'+slug(g.key)+'_'+rid));
   if($('pct-grp').checked)PAY.pct=groupLines(PAY.pct,false);

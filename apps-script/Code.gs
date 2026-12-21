@@ -20,7 +20,7 @@ const CONFIG = {
   // Chỉ những file này được trả về (app gửi tên "ncc" hoặc "pct")
   FILES: {
     ncc: '1Cywf3o49Yxd8goshZf-_YePB_R3_vZPzmh2hiT7RxI4', // TT NCC
-    pct: '1gY5mHZbzpjSN-ytx_hd501DX1Y8DrMSk'             // DOANH THU (%)
+    pct: '1u70RxG45uEGxDXUegK1I5LK5cpXFuhXZXdb1IMjXB08'  // DOANH THU (%) — bản Google Sheets
   },
   // Google Sheet lưu danh bạ chung. Để trống: script tự tạo file "DANH BẠ CK - app thanh toán"
   // trong Drive của bạn ở lần chạy đầu (chạy hàm kiemTra để xem link).
@@ -69,6 +69,7 @@ function handle_(req) {
     if (action === 'db_load') return dbLoad_();
     if (action === 'db_put') return dbPut_(req.items || []);
     if (action === 'ncc_xong') return nccXong_(req.items || []);
+    if (action === 'pct_mark') return pctMark_(req.items || []);
     return { ok: false, error: 'Không hiểu yêu cầu "' + action + '".' };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -233,6 +234,42 @@ function nccXong_(items) {
     if (it.on) cell.setValue('XONG');
     else if (/^\s*xong\s*$/i.test(String(cell.getValue()))) cell.setValue('');
     done++;
+  });
+  return { ok: true, done: done, miss: miss };
+}
+
+/* ---------------- Đánh dấu file DOANH THU (%) ---------------- */
+// items: [{ sheet:'11.26', name:'Regalia 5 sao', head:'tt tm', on, note }]
+// Tìm dòng theo TÊN KH, cột theo tiêu đề; chỉ tô ô có số tiền. Bỏ đánh dấu chỉ xoá ghi chú do app ghi.
+const MARK_COLOR = '#c8e6c9';
+function pctMark_(items) {
+  const ss = SpreadsheetApp.openById(CONFIG.FILES.pct);
+  const norm = function (v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+  const cache = {};
+  let done = 0; const miss = [];
+  items.forEach(function (it) {
+    let c = cache[it.sheet];
+    if (!c) {
+      const sh = ss.getSheetByName(it.sheet);
+      if (!sh) { miss.push(it.sheet + ' (không có sheet)'); return; }
+      const vals = sh.getDataRange().getValues();
+      const h = vals.findIndex(function (r) { return r.some(function (x) { return /t[eê]n\s*kh/i.test(String(x)); }); });
+      c = cache[it.sheet] = { sh: sh, vals: vals, h: h, nameCol: h >= 0 ? vals[h].findIndex(function (x) { return /t[eê]n\s*kh/i.test(String(x)); }) : -1 };
+    }
+    if (c.h < 0) { miss.push(it.name); return; }
+    const col = c.vals[c.h].findIndex(function (x) { return norm(x) === norm(it.head); });
+    if (col < 0) { miss.push(it.name + ' (' + it.head + ')'); return; }
+    let hit = 0;
+    for (let r = c.h + 1; r < c.vals.length; r++) {
+      const row = c.vals[r];
+      if (/^t[oổ]ng/i.test(String(row[0]).trim()) || /^t[oổ]ng/i.test(String(row[1]).trim()) || String(row[0]).trim() === 'STT') break;
+      if (norm(row[c.nameCol]) !== norm(it.name) || row[col] === '' || row[col] === null) continue;
+      const cell = c.sh.getRange(r + 1, col + 1);
+      if (it.on) { cell.setBackground(MARK_COLOR).setNote(it.note || 'Đã CK'); }
+      else if (/^Đã CK/.test(cell.getNote())) { cell.setBackground(null).setNote(''); }
+      hit++;
+    }
+    if (hit) done += hit; else miss.push(it.name);
   });
   return { ok: true, done: done, miss: miss };
 }
